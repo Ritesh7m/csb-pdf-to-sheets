@@ -13,12 +13,21 @@ import pycountry
 HEADERS = [
     "AWB_NO", "RECIPIENT_NAME", "RECIPIENT_COUNTRY", "PIECES", "WEIGHT_KGS",
     "COMMODITY_DESCRIPTION", "CLASS", "INVOICE_NUMBER", "INVOICE_DATE",
-    "VALUE_OF_THE_SHIPMENT_IN_INR", "SB NUMBER", "EGM_DATE", "EGM NUMBER",
+    "VALUE_OF_THE_SHIPMENT_IN_INR", "SB NUMBER", "SHIPPING BILL NO", "SB_DATE",
+    "EGM NUMBER", "EGM_DATE",
 ]
 
 
 class ExtractionError(ValueError):
     pass
+
+
+def shipping_bill_fields(sb_number: str) -> dict[str, str]:
+    """Derive the bill number and DDMM text from the final CSB segments."""
+    match = re.fullmatch(r"CSB(?:IV|V)_[A-Z]+_\d{4}-\d{4}_(\d{4})_(\d+)", sb_number)
+    if not match:
+        raise ExtractionError(f"Unrecognized CSB number: {sb_number}")
+    return {"SHIPPING BILL NO": match[2], "SB_DATE": match[1]}
 
 
 def clean(value: str | None) -> str:
@@ -110,9 +119,7 @@ def extract_pdf(data: bytes) -> Shipment:
         return values[0]
 
     sb = re.sub(r"\s+", "", get("CSB Number")).replace("\\", "")
-    match = re.fullmatch(r"CSB(IV|V)_[A-Z]+_\d{4}-\d{4}_\d+_\d+", sb)
-    if not match:
-        raise ExtractionError(f"Unrecognized CSB number: {sb}")
+    sb_fields = shipping_bill_fields(sb)
 
     # Invoice and goods are column tables, unlike the label/value tables above.
     def column_values(name: str) -> list[str]:
@@ -150,13 +157,14 @@ def extract_pdf(data: bytes) -> Shipment:
         "PIECES": number(get("Number of Packages / Pieces / Bags / ULD"), "pieces", True),
         "WEIGHT_KGS": number(get("Declared Weight(in Kgs)"), "weight"),
         "COMMODITY_DESCRIPTION": "; ".join(descriptions),
-        "CLASS": "CSB4" if match[1] == "IV" else "CSB5",
+        "CLASS": "CSB4" if sb.startswith("CSBIV_") else "CSB5",
         "INVOICE_NUMBER": single_column("Invoice Number"),
         "INVOICE_DATE": date(single_column("Invoice Date")),
         "VALUE_OF_THE_SHIPMENT_IN_INR": number(get("FOB Value (In INR)"), "FOB value"),
         "SB NUMBER": sb,
-        "EGM_DATE": date(get("EGM Date")),
+        **sb_fields,
         "EGM NUMBER": get("EGM Number"),
+        "EGM_DATE": date(get("EGM Date")),
     }
     if not re.fullmatch(r"[A-Za-z0-9-]+", values["AWB_NO"]):
         raise ExtractionError("Unrecognized AWB number.")

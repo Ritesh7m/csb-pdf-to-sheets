@@ -58,7 +58,7 @@ Restart command from this project directory:
 
 Google references: [Service accounts and direct file sharing](https://developers.google.com/workspace/guides/create-credentials#service-account), [Create a service-account key](https://docs.cloud.google.com/iam/docs/keys-create-delete).
 
-## Field mapping (columns A–M)
+## Field mapping (columns A–O)
 
 | Sheet header | PDF field / rule |
 | --- | --- |
@@ -73,10 +73,16 @@ Google references: [Service accounts and direct file sharing](https://developers
 | INVOICE_DATE | Invoice Date, DD-MM-YYYY |
 | VALUE_OF_THE_SHIPMENT_IN_INR | FOB Value (In INR) |
 | SB NUMBER | CSB Number, with layout whitespace removed |
-| EGM_DATE | EGM Date, DD-MM-YYYY |
+| SHIPPING BILL NO | Final underscore-separated part of CSB Number, stored as text |
+| SB_DATE | Second-last underscore-separated part of CSB Number, stored as four-character DDMM text |
 | EGM NUMBER | EGM Number |
+| EGM_DATE | EGM Date, DD-MM-YYYY |
 
-The destination must have these 13 headers in A1:M1, in this order. Header punctuation/case differences are accepted, but missing/reordered columns stop the import. An entirely empty tab gets the headers automatically. Existing headers and records are preserved.
+The destination uses these 15 headers in A1:O1, in this order. If row 1 is empty, the app automatically adds them, even when records exist below it. Headers are styled in bold white text on dark green. Header punctuation/case differences are accepted; nonempty incorrect or reordered headers stop the import for review. When upgrading an older sheet, insert `SHIPPING BILL NO` and `SB_DATE` after `SB NUMBER`; ensure columns N/O contain `EGM NUMBER`/`EGM_DATE` respectively, including their matching data. Do not rename old EGM headers without moving their corresponding data.
+
+New shipments are written explicitly to A:O, starting at row 2 for an empty sheet or immediately after the last occupied record row. Formatting and blank gaps do not determine the destination. Existing rows are not moved or overwritten. Formulas count as occupied cells even if their displayed results are empty. The app checks that the target row is empty before writing; use one app instance and avoid simultaneous external writes.
+
+For `CSBV_DEL_2026-2027_0212_24952`, the new fields are `24952` and `0212` (2 December). For `CSBV_DEL_2026-2027_0512_17281`, they are `17281` and `0512` (5 December). `SB NUMBER` keeps the complete original number. `SB_DATE` is written as text using Sheets RAW input so its leading zero is retained; it is not converted into a spreadsheet date.
 
 The sample extracts weight **0.73 kg**. The screenshot's **0** is not the declared weight. `CSBV_DEL_2026-2027_02` followed by `12_24952` is joined as `CSBV_DEL_2026-2027_0212_24952`.
 
